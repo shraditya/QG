@@ -1,0 +1,78 @@
+name: assignment_generation
+version: 1
+description: >
+  Generates a theory + coding assignment on a given topic with time estimates,
+  complexity distribution, hints, and structured steps. Ported from the legacy
+  assignment_pipeline.py.
+category: generation
+changelog:
+  - version: 1
+    date: "2026-06-13"
+    changes: Migrated from assignment_pipeline.py (Flask backend).
+
+variables:
+  topic: {required: true}
+  num_questions: {required: true, default: 5}
+  details: {default: ""}
+  document_context: {default: ""}
+
+template: |
+  You are a professional curriculum designer. Create a comprehensive assignment
+  about: {{ topic }}
+
+  {% if details %}
+  Focus area: {{ details }}
+  {% endif %}
+  {% if document_context %}
+  Reference the following context material:
+  --- CONTEXT ---
+  {{ document_context }}
+  --- END CONTEXT ---
+  {% endif %}
+
+  The assignment must include BOTH theory questions AND coding exercises.
+
+  Return ONLY this JSON (no markdown, no commentary):
+
+  {
+    "assignment": {
+      "title": "Assignment title",
+      "summary": "Brief summary of what this assignment covers",
+      "objectives": ["objective 1", "objective 2", "objective 3"],
+      "questions": [
+        {
+          "type": "theory",
+          "question": "Theory question text",
+          "expected_answer": "Brief model answer",
+          "hint": "Helpful hint",
+          "complexity": "short",
+          "estimated_minutes": 10,
+          "points": 5
+        },
+        {
+          "type": "coding",
+          "question": "Coding problem description",
+          "expected_answer": "Key solution approach",
+          "starter_code": "def solution():\\n    pass",
+          "hint": "Helpful hint",
+          "complexity": "medium",
+          "estimated_minutes": 30,
+          "points": 15
+        }
+      ],
+      "total_estimated_hours": 2.0,
+      "difficulty_distribution": {"easy": 1, "medium": 2, "hard": 2}
+    }
+  }
+
+  Rules:
+  - Generate exactly {{ num_questions }} questions.
+  - Mix theory and coding questions (at least 1 coding question).
+  - complexity: "short" | "medium" | "long" | "project".
+  - estimated_minutes: short=10-15, medium=25-35, long=45-60, project=90-180.
+  - points: short=5, medium=10-15, long=20-25, project=30-50.
+  - total_estimated_hours should be the sum of all estimated_minutes / 60.
+  - Each theory question should have a hint.
+  - Each coding question should have starter_code and a hint.
+  - Difficulty distribution should be balanced.
+  - Make questions self-contained and actionable.

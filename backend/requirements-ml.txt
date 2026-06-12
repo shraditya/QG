@@ -1,0 +1,6 @@
+# Optional: embedding-based similarity backend (SIMILARITY_BACKEND=embedding).
+# Heavy (pulls torch) — kept out of the default Docker image on purpose.
+# Point EMBEDDING_MODEL_PATH at the fine-tuned mcq_intent_model_minilm
+# directory to reproduce the legacy fine-tuned dedup behaviour.
+-r requirements.txt
+sentence-transformers==3.4.1

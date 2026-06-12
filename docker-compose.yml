@@ -1,0 +1,77 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: questiongen-v2-postgres
+    environment:
+      POSTGRES_DB: questiongen
+      POSTGRES_USER: ${POSTGRES_USER:-questiongen}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-questiongen}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-questiongen} -d questiongen"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - questiongen-network
+    restart: unless-stopped
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: questiongen-v2-backend
+    ports:
+      - "8501:8501"
+    environment:
+      - BACKEND_PORT=8501
+      - DATABASE_URL=postgresql+asyncpg://${POSTGRES_USER:-questiongen}:${POSTGRES_PASSWORD:-questiongen}@postgres:5432/questiongen
+      - UPLOAD_DIR=/app/uploads
+      # Local LLM (llama.cpp on this machine — host.docker.internal reaches the host)
+      - LLAMA_BASE_URL=${LOCAL_LLAMA_BASE_URL:-http://host.docker.internal:8000/v1}
+      - LLAMA_MODEL=${LOCAL_LLAMA_MODEL:-gemma-4-E4B-it-Q5_K_M}
+      # Cloud LLM (NVIDIA NIM) — used when user selects "Cloud" in UI
+      - NVIDIA_API_KEY=${NVIDIA_API_KEY:-}
+      - NVIDIA_MODEL=${NVIDIA_MODEL:-z-ai/glm4.7}
+      # Groq — auto-tagging + image OCR (optional)
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      # GLAMS integration (optional external question bank)
+      - GLAMS_QUESTION_BANK_BASE_URL=${GLAMS_QUESTION_BANK_BASE_URL:-http://question_bank:8080}
+      - GLAMS_AUTH_BASE_URL=${GLAMS_AUTH_BASE_URL:-http://authentication:8083}
+      - GLAMS_SERVICE_KEY=${GLAMS_SERVICE_KEY:-}
+      # Generation tuning
+      - MCQ_BATCH_SIZE=${MCQ_BATCH_SIZE:-5}
+      - MCQ_MAX_TOKENS_CAP=${MCQ_MAX_TOKENS_CAP:-8000}
+    volumes:
+      - backend_uploads:/app/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    networks:
+      - questiongen-network
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        # Must be the public IP:port reachable from the user's browser
+        - VITE_API_BASE_URL=${VITE_API_BASE_URL:-http://localhost:8501}
+    container_name: questiongen-v2-frontend
+    ports:
+      - "8506:80"
+    depends_on:
+      - backend
+    networks:
+      - questiongen-network
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  backend_uploads:
+
+networks:
+  questiongen-network:
+    driver: bridge

@@ -1,0 +1,81 @@
+version: "3.9"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: questiongen-pg-prod
+    restart: unless-stopped
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    environment:
+      POSTGRES_USER: questiongen
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-questiongen}
+      POSTGRES_DB: questiongen
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U questiongen"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      args:
+        - REQUIREMENTS_ML=""
+    container_name: questiongen-backend-prod
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+asyncpg://questiongen:${POSTGRES_PASSWORD:-questiongen}@postgres:5432/questiongen
+      LLAMA_BASE_URL: ${LLAMA_BASE_URL:-http://host.docker.internal:8503/v1}
+      LLAMA_MODEL: ${LLAMA_MODEL:-gemma-4-12B-it-Q4_K_M}
+      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
+      NVIDIA_MODEL: ${NVIDIA_MODEL:-z-ai/glm4.7}
+      MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
+      MISTRAL_MODEL: ${MISTRAL_MODEL:-ministral-3b-latest}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_TAGGING_MODEL: ${GROQ_TAGGING_MODEL:-llama-3.3-70b-versatile}
+      CORS_ORIGINS: ${CORS_ORIGINS:-["https://yourdomain.com"]}
+      BACKEND_PORT: 8501
+      UPLOAD_DIR: /app/uploads
+    ports:
+      - "8501:8501"
+    volumes:
+      - uploads:/app/uploads
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: questiongen-frontend-prod
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "8506:80"
+    environment:
+      VITE_API_BASE_URL: ${VITE_API_BASE_URL:-/api}
+
+  # Optional: LLM server (llama.cpp) - uncomment if running locally
+  # llm:
+  #   image: ghcr.io/ggerganov/llama.cpp:latest
+  #   container_name: questiongen-llm
+  #   restart: unless-stopped
+  #   runtime: nvidia
+  #   environment:
+  #     NVIDIA_VISIBLE_DEVICES: all
+  #   volumes:
+  #     - ./models:/models
+  #   command: >
+  #     --server --host 0.0.0.0 --port 8503
+  #     -m /models/gemma-4-12B-it-Q4_K_M.gguf
+  #     --ctx-size 8192 --n-gpu-layers 99
+  #   ports:
+  #     - "8503:8503"
+
+volumes:
+  pgdata:
+  uploads:

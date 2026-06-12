@@ -1,0 +1,54 @@
+name: topic_decomposition
+version: 1
+description: >
+  Split a broad topic into N distinct, examinable subtopics used by Target
+  Mode and multi-batch generation. Ported from the legacy
+  decompose_topic_into_subtopics prompt.
+category: generation
+changelog:
+  - version: 1
+    date: "2026-06-13"
+    changes: Migrated from services.py (Flask backend).
+
+variables:
+  topic: {required: true}
+  num_subtopics: {required: true}
+  details: {default: ""}
+  document_context: {default: ""}
+  exclude: {default: []}
+
+template: |
+  Divide the topic "{{ topic }}" into EXACTLY {{ num_subtopics }} distinct subtopics.
+
+  {% if details %}
+  User-provided focus: {{ details }}
+  {% endif %}
+  {% if document_context %}
+  Source document excerpts (truncated):
+  """
+  {{ document_context[:2000] }}
+  """
+  {% endif %}
+  {% if exclude %}
+  Already generated — DO NOT repeat or paraphrase any of these:
+  {% for item in exclude %}
+    - {{ item }}
+  {% endfor %}
+  {% endif %}
+
+  PURPOSE: Each subtopic will be used to generate MULTIPLE-CHOICE QUESTIONS.
+  Every subtopic MUST be a concrete, examinable area that can produce 5-15
+  distinct MCQs WITHOUT overlapping with other subtopics.
+
+  REQUIREMENTS:
+  - 2-5 words per subtopic, specific enough to be examinable.
+  - Each subtopic covers a DIFFERENT sub-area — zero overlap allowed.
+  - Avoid generic filler words (Basics, Overview, Introduction, Summary).
+  - NO duplicates or near-duplicate variations of the same concept.
+  - Return EXACTLY {{ num_subtopics }} subtopics. Count them before you respond.
+
+  GOOD example: "Solar System" -> ["The Sun and Nuclear Fusion",
+  "Terrestrial Planets", "Gas Giants and Their Moons", "Asteroids and Comets"]
+  BAD example: ["Introduction", "Basics", "Overview", "Summary"]
+
+  Return ONLY a JSON array of {{ num_subtopics }} strings. No prose, no markdown.

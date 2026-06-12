@@ -1,0 +1,120 @@
+image: python:3.11-slim
+
+stages:
+  - lint
+  - test
+  - build
+  - deploy
+
+variables:
+  PIP_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pip"
+  POETRY_CACHE_DIR: "$CI_PROJECT_DIR/.cache/pypoetry"
+
+cache:
+  key: ${CI_COMMIT_REF_SLUG}
+  paths:
+    - .cache/pip
+    - .cache/pypoetry
+    - backend/.venv
+    - frontend/node_modules
+
+# ── Backend Jobs ─────────────────────────────────────────────────────────────
+
+backend-lint:
+  stage: lint
+  before_script:
+    - cd backend
+    - pip install ruff
+  script:
+    - cd backend && ruff check app/ tests/
+    - ruff format --check app/ tests/
+
+backend-test:
+  stage: test
+  services:
+    - postgres:16-alpine
+  variables:
+    DATABASE_URL: postgresql+asyncpg://questiongen:questiongen@postgres:5432/questiongen_test
+    POSTGRES_USER: questiongen
+    POSTGRES_PASSWORD: questiongen
+    POSTGRES_DB: questiongen_test
+  before_script:
+    - cd backend
+    - pip install -r requirements.txt -r requirements-dev.txt
+    - alembic upgrade head
+  script:
+    - cd backend && python -m pytest tests/ -v --tb=short
+
+# ── Frontend Jobs ────────────────────────────────────────────────────────────
+
+frontend-lint:
+  stage: lint
+  image: node:18-alpine
+  before_script:
+    - cd frontend && npm ci
+  script:
+    - cd frontend && npm run lint
+
+frontend-build:
+  stage: build
+  image: node:18-alpine
+  before_script:
+    - cd frontend && npm ci
+  script:
+    - cd frontend && npm run build
+  artifacts:
+    paths:
+      - frontend/dist/
+
+# ── Docker Build & Push ──────────────────────────────────────────────────────
+
+docker-build-backend:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA ./backend
+    - docker tag $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA $CI_REGISTRY_IMAGE/backend:latest
+    - docker push $CI_REGISTRY_IMAGE/backend:$CI_COMMIT_SHORT_SHA
+    - docker push $CI_REGISTRY_IMAGE/backend:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG
+
+docker-build-frontend:
+  stage: build
+  image: docker:latest
+  services:
+    - docker:dind
+  variables:
+    DOCKER_TLS_CERTDIR: ""
+  script:
+    - docker build -t $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA ./frontend
+    - docker tag $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA $CI_REGISTRY_IMAGE/frontend:latest
+    - docker push $CI_REGISTRY_IMAGE/frontend:$CI_COMMIT_SHORT_SHA
+    - docker push $CI_REGISTRY_IMAGE/frontend:latest
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main" || $CI_COMMIT_TAG
+
+# ── Deploy ───────────────────────────────────────────────────────────────────
+
+deploy:
+  stage: deploy
+  image: alpine:latest
+  before_script:
+    - apk add --no-cache openssh-client
+    - eval $(ssh-agent -s)
+    - echo "$DEPLOY_SSH_KEY" | tr -d '\r' | ssh-add -
+    - mkdir -p ~/.ssh && chmod 700 ~/.ssh
+  script:
+    - ssh -o StrictHostKeyChecking=no "$DEPLOY_USER@$DEPLOY_HOST"
+      "cd /opt/questiongen &&
+       docker compose -f docker-compose.prod.yml pull &&
+       docker compose -f docker-compose.prod.yml up -d --remove-orphans"
+  rules:
+    - if: $CI_COMMIT_BRANCH == "main"
+  environment:
+    name: production
+    url: https://yourdomain.com

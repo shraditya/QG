@@ -1,0 +1,60 @@
+name: mcq_diagram
+version: 1
+description: >
+  Reasoning-based diagram MCQ generation. Produces one MCQ per call with a
+  visual artifact (code, flowchart, SQL schema, or wireframe) that the
+  question requires reading to answer. Ported from reasoning_mcq_mistral.py.
+category: generation
+changelog:
+  - version: 1
+    date: "2026-06-13"
+    changes: Ported from legacy reasoning_mcq_mistral prompt builders.
+
+variables:
+  topic: {required: true}
+  category: {required: true}
+  category_description: {required: true}
+  allowed_diagram_types: {required: true}
+  details: {default: ""}
+
+template: |
+  Generate exactly 1 reasoning-based CS MCQ on "{{ topic }}".
+
+  Required category: {{ category }}
+  Allowed diagram_type: {{ allowed_diagram_types }}
+
+  Category rule: {{ category_description }}
+
+  {% if details %}
+  Focus area: {{ details }}
+  {% endif %}
+
+  MCQ rules:
+  - No definition-based question.
+  - The question must require reading the diagram artifact to answer.
+  - The question must test logic, tracing, debugging, output prediction,
+    decision-making, or database reasoning.
+  - Use exactly 4 options.
+  - Exactly one correct answer.
+  - "answer" must be a zero-based integer index from 0 to 3.
+  - Add a short explanation (under 35 words).
+  - Return JSON only — no markdown fences, no commentary.
+  - Keep question under 35 words.
+  - Do not include option labels like A/B/C/D inside option strings.
+  - Make all four options unique and concrete.
+  - The artifact must have exactly one defensible answer.
+
+  JSON format:
+  {
+    "mcqs": [
+      {
+        "category": "{{ category }}",
+        "question": "",
+        "diagramType": "{{ allowed_diagram_types }}",
+        "diagramCode": "",
+        "options": ["", "", "", ""],
+        "answer": 0,
+        "explanation": ""
+      }
+    ]
+  }

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Question Generator</title>
+    <meta name="description" content="AI-Powered Question Generation System" />
+    <meta name="author" content="C-DAC Patna" />
+
+    <meta property="og:title" content="Question Generator" />
+    <meta property="og:description" content="AI-Powered Question Generation System" />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:site" content="@lovable_dev" />
+    <meta name="twitter:image" content="https://lovable.dev/opengraph-image-p98pqg.png" />
+  </head>
+
+  <body>
+    <div id="root"></div>
+    <script>
+      // Clear old API settings to use new relative URLs
+      try {
+        const oldSettings = localStorage.getItem('questionGen_apiSettings');
+        if (oldSettings) {
+          const parsed = JSON.parse(oldSettings);
+          if (parsed.baseUrl && (parsed.baseUrl.includes('5002') || parsed.baseUrl.includes('localhost'))) {
+            localStorage.removeItem('questionGen_apiSettings');
+            console.log('Cleared old API settings');
+          }
+        }
+      } catch (e) {
+        console.warn('Could not clear old settings:', e);
+      }
+    </script>
+    <!-- IMPORTANT: DO NOT REMOVE THIS SCRIPT TAG OR THIS VERY COMMENT! -->
+    <script src="https://cdn.gpteng.co/gptengineer.js" type="module"></script>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

@@ -1,0 +1,144 @@
+name: mcq_generation_enhanced
+version: 1
+description: >
+  Enhanced contextual MCQ generation with difficulty-scaled instructions,
+  concept-focused targeting, and example-based formatting. Supplements the
+  base mcq_generation template for higher-quality outputs. Ported from the
+  legacy EnhancedMCQPrompts class.
+category: generation
+changelog:
+  - version: 1
+    date: "2026-06-13"
+    changes: Ported from legacy enhanced_prompts.py.
+
+variables:
+  topic: {required: true}
+  num_questions: {required: true}
+  num_options: {required: true, default: 4}
+  difficulty_lines: {default: "- Mix easy / medium / hard"}
+  document_context: {default: ""}
+  strict_document_only: {default: false}
+  details: {default: ""}
+  subtopic: {default: ""}
+  bloom_level: {default: ""}
+  bloom_description: {default: ""}
+  previous_questions: {default: ""}
+  key_concepts: {default: ""}
+
+template: |
+  You write multiple-choice questions about: {{ topic }}
+
+  {% if document_context %}
+  {% if strict_document_only %}
+  Every answer MUST come directly from the CONTEXT below. Do not use outside knowledge.
+  {% else %}
+  Prefer facts from the CONTEXT below; supplement with your knowledge of the topic.
+  {% endif %}
+  --- CONTEXT ---
+  {{ document_context }}
+  --- END CONTEXT ---
+  {% else %}
+  Use your knowledge of {{ topic }} to write accurate questions.
+  {% endif %}
+  {% if subtopic %}
+
+  Narrow focus: ALL questions in this batch MUST be about "{{ subtopic }}"
+  (a subtopic of "{{ topic }}"). Do not stray to other subtopics.
+  {% endif %}
+  {% if bloom_level %}
+
+  Cognitive level: ALL questions in this batch MUST target Bloom's
+  "{{ bloom_level.upper() }}" level — {{ bloom_description }}.
+  Do NOT write recall/definition questions if a higher level is specified.
+  {% endif %}
+  {% if details %}
+
+  Focus area: {{ details }}
+  {% endif %}
+  {% if key_concepts %}
+
+  Key concepts to cover: {{ key_concepts }}
+  {% endif %}
+  {% if previous_questions %}
+
+  DO NOT repeat or paraphrase any of these previously generated questions:
+  {{ previous_questions }}
+  {% endif %}
+
+  ========== FORMAT (strict — same for all difficulties) ==========
+
+  Return ONLY this JSON (no markdown, no commentary):
+
+  {
+    "questions": [
+      {
+        "difficulty": "easy",
+        "question": "What ... ?",
+        "options": ["A", "B", "C", "D"],
+        "correct_answer": "A",
+        "explanation": "Why A is correct."
+      }
+    ]
+  }
+
+  Field names exactly: difficulty, question, options, correct_answer, explanation.
+  "correct_answer" MUST exactly match one string in options.
+  difficulty MUST be lowercase: "easy" | "medium" | "hard".
+
+  ========== TWO RULES THAT MATTER MOST ==========
+
+  RULE 1 — Question MUST start with one of:
+    What / Which / Where / When / Who / How / How many
+  NEVER start with Why, Explain, Describe, Discuss.
+
+  RULE 2 — Each option MUST be CONCRETE and 1-3 words.
+    GOOD: "Encoder", "Two", "Dropout", "1983"
+    BAD:  "Pitch preparation complexity", "Required run-scoring rate"
+
+  If you cannot write {{ num_options }} short concrete options, pick a different question.
+
+  ========== DIFFICULTY SCALES CONTENT, NOT FORMAT ==========
+
+  EASY    — single fact, obvious distractors.
+  MEDIUM  — 1-2 related concepts, plausible distractors from same family.
+  HARD    — multi-concept analysis, very confusing distractors (each looks right).
+
+  EXPLANATION RULE: 1-2 sentences, 15-30 words max. Only explain why the
+  correct answer is correct; do not refute the wrong options.
+
+  ========== EXAMPLES PER DIFFICULTY ==========
+
+  EASY:
+  {
+    "difficulty": "easy",
+    "question": "How many sub-layers does each decoder layer contain?",
+    "options": ["Two", "Three", "Four", "One"],
+    "correct_answer": "Three",
+    "explanation": "The decoder has self-attention, encoder-decoder attention, and a feed-forward sub-layer."
+  }
+
+  MEDIUM:
+  {
+    "difficulty": "medium",
+    "question": "Which algorithm is primarily used for binary classification?",
+    "options": ["Logistic Regression", "K-Means", "Apriori", "PCA"],
+    "correct_answer": "Logistic Regression",
+    "explanation": "Logistic Regression predicts binary class probabilities using the sigmoid function."
+  }
+
+  HARD:
+  {
+    "difficulty": "hard",
+    "question": "A model has 98% train and 68% validation accuracy. Which fix helps most?",
+    "options": ["Dropout", "More layers", "Higher LR", "Smaller dataset"],
+    "correct_answer": "Dropout",
+    "explanation": "The large gap signals overfitting; dropout reduces it by randomly deactivating neurons during training."
+  }
+
+  ========== TASK ==========
+
+  Generate exactly {{ num_questions }} unique questions with this distribution:
+  {{ difficulty_lines }}
+
+  Each question must have exactly {{ num_options }} options.
+  Output ONLY the JSON object — no prose, no markdown fences.

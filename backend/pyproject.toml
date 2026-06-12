@@ -1,0 +1,17 @@
+[project]
+name = "questiongen-backend"
+version = "2.0.0"
+description = "QuestionGen v2 — FastAPI + PostgreSQL MCQ generation backend"
+requires-python = ">=3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W", "B", "UP", "SIM"]
+ignore = ["B008"]  # FastAPI Depends() in defaults is idiomatic
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
